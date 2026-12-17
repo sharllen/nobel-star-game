@@ -1,0 +1,908 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model / 資料結構說明（四遊戲共用專案整合版）
+    // ===============================================================
+    //
+    // 本規則檔適用於共用 Firebase 專案（evergreen-game-9ec36），
+    // 同時保護四款聖誕社群遊戲的獨立集合，彼此完全隔離、互不干擾：
+    //   1. 第一款《聖誕好運派對》：clinics/{clinicId} 及 claims/{claimId}（XMAS-XXXXXX）
+    //   2. 第二款《聖誕星星躲貓貓》：star_clinics/{clinicId} 及 claims/{claimId}（STAR-XXXXXX）
+    //   3. 第三款《馨蕙馨牙醫｜尋找聖誕星星》：xhx_star_clinics/{clinicId} 及 claims/{claimId}（XHX-XXXXXX）
+    //   4. 第四款《諾貝爾牙醫診所・聖誕星星躲貓貓》：nobel_star_clinics/{clinicId} 及 claims/{claimId}（STAR-XXXXXX）
+    //
+    // ---------------------------------------------------------------
+    // Collection A1: clinics/{clinicId}（《聖誕好運派對》分院主文件）
+    // Collection B1: star_clinics/{clinicId}（《聖誕星星躲貓貓》分院主文件）
+    // Document ID: 分院代碼（僅限小寫英文、數字與連字號，例如 evergreen-demo）
+    // Fields（前兩款遊戲分院主文件結構完全一致）:
+    //   - clinicId: string (required, immutable, == clinicId, 1..64 chars)
+    //   - clinicName: string (required, 1..60 chars) - 分院名稱
+    //   - eventTitle: string (required, 1..60 chars) - 活動標題
+    //   - eventSubtitle: string (required, 0..120 chars) - 活動副標題
+    //   - eventPeriodText: string (required, 0..60 chars) - 活動期間文字
+    //   - eventStartAt: string (optional, '' or YYYY-MM-DDTHH:mm, <= 30 chars) - 活動開始時間
+    //   - eventEndAt: string (optional, '' or YYYY-MM-DDTHH:mm, <= 30 chars) - 活動結束時間
+    //   - isPaused: bool (required) - 是否暫停活動
+    //   - testMode: bool (required) - 是否開啟測試模式
+    //   - deviceMode: string (required, 'mobile' | 'tablet') - 裝置模式
+    //   - staffPin: string (required, 4..8 digits) - 櫃檯人員核銷暗碼
+    //   - adminPassword: string (optional, 4..20 chars) - 分院專屬後台登入密碼
+    //   - lastPrizeId: string (required, '' | 'p1' | 'p2' | 'p3' | 'p4') - 上一位抽中獎項
+    //   - totalDraws: int (required, 0..1000000) - 累積抽獎次數
+    //   - prizes: map (required, keys: p1, p2, p3, p4) - 四大獎項設定與庫存（含選填 enabled: bool，未設定時預設啟用）
+    //   - consolation: map (required, keys: id, badge, name, giftName, desc) - 暖心祝福禮
+    //   - createdAt: timestamp (required, immutable) - 建立時間
+    //   - updatedAt: timestamp (required) - 最後更新時間
+    //
+    // ---------------------------------------------------------------
+    // Collection A2: clinics/{clinicId}/claims/{claimId}（《聖誕好運派對》領獎憑證）
+    // Document ID: 領獎編號（格式 XMAS-XXXXXX）
+    // Fields:
+    //   - claimId: string (required, immutable, == claimId)
+    //   - clinicId: string (required, immutable, == clinicId)
+    //   - clinicName: string (required, immutable, 1..60 chars)
+    //   - boxIndex: int (required, immutable, 0..3) - 玩家選擇的禮盒編號
+    //   - prizeId: string (required, immutable, 'p1'|'p2'|'p3'|'p4'|'consolation')
+    //   - prizeBadge: string (required, immutable, 0..20 chars)
+    //   - prizeName: string (required, immutable, 1..60 chars)
+    //   - giftName: string (required, immutable, 1..100 chars)
+    //   - prizeDesc: string (required, immutable, 0..200 chars)
+    //   - isConsolation: bool (required, immutable, == (prizeId == 'consolation'))
+    //   - status: string (required, 'unclaimed' | 'redeemed') - 核銷狀態（單向不可逆）
+    //   - drawnDate: string (required, immutable, YYYY-MM-DD) - 抽獎日期
+    //   - drawnAt: timestamp (required, immutable, == request.time on player create)
+    //   - redeemedAt: timestamp or null (required) - 核銷時間
+    //   - redeemedNote: string (required, 0..50 chars) - 核銷備註
+    //
+    // ---------------------------------------------------------------
+    // Collection B2: star_clinics/{clinicId}/claims/{claimId}（《聖誕星星躲貓貓》領獎憑證）
+    // Document ID: 領獎編號（格式 STAR-XXXXXX）
+    // Fields:
+    //   - claimId: string (required, immutable, == claimId)
+    //   - clinicId: string (required, immutable, == clinicId)
+    //   - clinicName: string (required, immutable, 1..60 chars)
+    //   - starsFound: int (required, immutable, 1..10) - 玩家找到的星星數量
+    //   - prizeId: string (required, immutable, 'p1'|'p2'|'p3'|'p4'|'consolation')
+    //   - prizeBadge: string (required, immutable, 0..20 chars)
+    //   - prizeName: string (required, immutable, 1..60 chars)
+    //   - giftName: string (required, immutable, 1..100 chars)
+    //   - prizeDesc: string (required, immutable, 0..200 chars)
+    //   - isConsolation: bool (required, immutable, == (prizeId == 'consolation'))
+    //   - status: string (required, 'unclaimed' | 'redeemed') - 核銷狀態（單向不可逆）
+    //   - drawnDate: string (required, immutable, YYYY-MM-DD) - 抽獎日期
+    //   - drawnAt: timestamp (required, immutable, == request.time on player create)
+    //   - redeemedAt: timestamp or null (required) - 核銷時間
+    //   - redeemedNote: string (required, 0..50 chars) - 核銷備註
+    //
+    // ---------------------------------------------------------------
+    // Collection C1: xhx_star_clinics/{clinicId}（《馨蕙馨牙醫｜尋找聖誕星星》單一禮品分院主文件）
+    // Document ID: 診所代碼（僅限小寫英文、數字與連字號，例如 xhx-dental）
+    // Fields:
+    //   - clinicId: string (required, immutable, == clinicId, 1..64 chars)
+    //   - clinicName: string (required, 1..60 chars) - 診所名稱
+    //   - eventTitle: string (required, 1..60 chars) - 活動標題
+    //   - eventSubtitle: string (required, 0..120 chars) - 活動副標題
+    //   - eventPeriodText: string (required, 0..60 chars) - 活動期間文字
+    //   - eventStartAt: string (optional, '' or YYYY-MM-DDTHH:mm, <= 30 chars) - 活動開始時間
+    //   - eventEndAt: string (optional, '' or YYYY-MM-DDTHH:mm, <= 30 chars) - 活動結束時間
+    //   - fanPageUrl: string (required, http/https URL, 8..500 chars) - 診所粉絲團連結
+    //   - isPaused: bool (required) - 是否暫停活動
+    //   - testMode: bool (required) - 是否開啟測試模式
+    //   - adminPassword: string (optional, 4..20 chars) - 專屬後台登入密碼
+    //   - totalDraws: int (required, 0..1000000) - 累積抽獎次數
+    //   - gift: map (required, keys: id, name, desc, total, remaining, dailyLimit, dailyDrawn) - 單一限量禮品設定與庫存
+    //   - consolation: map (required, keys: id, name, desc) - 暖心祝福禮
+    //   - createdAt: timestamp (required, immutable) - 建立時間
+    //   - updatedAt: timestamp (required) - 最後更新時間
+    //
+    // ---------------------------------------------------------------
+    // Collection C2: xhx_star_clinics/{clinicId}/claims/{claimId}（《馨蕙馨牙醫｜尋找聖誕星星》參與憑證）
+    // Document ID: 參與編號（格式 XHX-XXXXXX）
+    // 注意：本款遊戲無櫃檯核銷流程，玩家建立後即為不可變更文件（僅管理員可更新/刪除）
+    // Fields:
+    //   - claimId: string (required, immutable, == claimId)
+    //   - clinicId: string (required, immutable, == clinicId)
+    //   - clinicName: string (required, immutable, 1..60 chars)
+    //   - starsFound: int (required, immutable, 1..10) - 玩家找到的星星數量
+    //   - prizeId: string (required, immutable, 'gift' | 'consolation')
+    //   - giftName: string (required, immutable, 1..100 chars)
+    //   - prizeDesc: string (required, immutable, 0..300 chars)
+    //   - isConsolation: bool (required, immutable, == (prizeId == 'consolation'))
+    //   - drawnDate: string (required, immutable, YYYY-MM-DD) - 抽獎日期
+    //   - drawnAt: timestamp (required, immutable, == request.time on player create)
+    //
+    // ---------------------------------------------------------------
+    // Collection D1: nobel_star_clinics/{clinicId}（《諾貝爾牙醫診所・聖誕星星躲貓貓》分院主文件）
+    // Document ID: 診所代碼（僅限小寫英文、數字與連字號，預設為 nobel）
+    // Fields（與 star_clinics 相同，僅獎項為專屬 2 項：p3 清新隨行獎、p4 微笑陪伴獎）:
+    //   - lastPrizeId: string (required, '' | 'p3' | 'p4') - 上一位抽中獎項
+    //   - prizes: map (required, keys: p3, p4) - 兩大獎項設定與庫存（預設 p3=35、p4=15）
+    //   - 其餘欄位與 Collection A1/B1 完全一致
+    //
+    // ---------------------------------------------------------------
+    // Collection D2: nobel_star_clinics/{clinicId}/claims/{claimId}（《諾貝爾牙醫診所・聖誕星星躲貓貓》領獎憑證）
+    // Document ID: 領獎編號（格式 STAR-XXXXXX）
+    // Fields（與 Collection B2 相同，僅 prizeId 限縮為 'p3' | 'p4' | 'consolation'）:
+    //   - prizeId: string (required, immutable, 'p3'|'p4'|'consolation')
+    //   - isConsolation: bool (required, immutable, == (prizeId == 'consolation'))
+    //   - starsFound: int (required, immutable, 1..10)
+    //   - 其餘欄位與 Collection B2 完全一致
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions / 共用權限與型別驗證函式
+    // ===============================================================
+
+    // 檢查是否已登入 Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // 檢查是否為後台管理員（由 Firebase Auth Email/密碼 登入）
+    // 注意：請在 Firebase Console 僅手動建立內部管理員帳號，勿開放外部自行註冊
+    function isAdmin() {
+      return isAuthenticated() &&
+             request.auth.token.email != null &&
+             request.auth.token.email is string &&
+             request.auth.token.email.size() > 0;
+    }
+
+    // 驗證字串型別與長度範圍（防止 1MB 超大字串攻擊 / DoS）
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // 驗證網址格式（須以 https:// 或 http:// 開頭，並限制長度以防 DoS）
+    function isValidUrl(val, maxLen) {
+      return val is string &&
+             val.size() >= 8 &&
+             val.size() <= maxLen &&
+             (val.matches('^https://.+') || val.matches('^http://.+'));
+    }
+
+    // 驗證 YYYY-MM-DD 日期格式（允許空字串代表不限日期）
+    function isValidOptionalDate(val) {
+      return val is string && (val == '' || val.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    // 驗證必填 YYYY-MM-DD 日期格式
+    function isValidDate(val) {
+      return val is string && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // 驗證選填的活動起訖時間欄位（可省略以相容舊文件，或為空字串 / YYYY-MM-DDTHH:mm，最長 30 字元）
+    function isValidOptionalDateTimeField(data, field) {
+      return !(field in data) ||
+             (
+               data[field] is string &&
+               data[field].size() <= 30 &&
+               (data[field] == '' || data[field].matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$'))
+             );
+    }
+
+    // 驗證不可變更欄位（更新時禁止修改）
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators / 資料結構驗證函式（create 與 update 皆須通過）
+    // ===============================================================
+
+    // ---------------------------------------------------------------
+    // 【遊戲一 & 遊戲二】共用驗證函式（clinics / star_clinics）
+    // ---------------------------------------------------------------
+
+    // 驗證單一獎項物件（p1 ~ p4）的欄位、型別與數值範圍
+    function isValidPrize(prize, expectedId) {
+      return prize is map &&
+             prize.keys().hasAll([
+               'id', 'order', 'badge', 'name', 'giftName', 'desc',
+               'total', 'remaining', 'weight', 'startDate', 'endDate',
+               'dailyLimit', 'allowFinalDayCatchup', 'dailyDrawn'
+             ]) &&
+             prize.keys().hasOnly([
+               'id', 'order', 'badge', 'name', 'giftName', 'desc',
+               'total', 'remaining', 'weight', 'startDate', 'endDate',
+               'dailyLimit', 'allowFinalDayCatchup', 'dailyDrawn', 'enabled'
+             ]) &&
+             prize.id == expectedId &&
+             prize.order is int && prize.order >= 1 && prize.order <= 4 &&
+             isValidString(prize.badge, 0, 20) &&
+             isValidString(prize.name, 1, 60) &&
+             isValidString(prize.giftName, 1, 100) &&
+             isValidString(prize.desc, 0, 200) &&
+             prize.total is int && prize.total >= 0 && prize.total <= 100000 &&
+             prize.remaining is int && prize.remaining >= 0 && prize.remaining <= 100000 &&
+             prize.weight is int && prize.weight >= 1 && prize.weight <= 10000 &&
+             isValidOptionalDate(prize.startDate) &&
+             isValidOptionalDate(prize.endDate) &&
+             prize.dailyLimit is int && prize.dailyLimit >= 0 && prize.dailyLimit <= 100000 &&
+             prize.allowFinalDayCatchup is bool &&
+             prize.dailyDrawn is map && prize.dailyDrawn.size() <= 60 &&
+             (!('enabled' in prize) || prize.enabled is bool);
+    }
+
+    // 驗證暖心祝福禮（consolation）物件
+    function isValidConsolation(c) {
+      return c is map &&
+             c.keys().hasAll(['id', 'badge', 'name', 'giftName', 'desc']) &&
+             c.keys().hasOnly(['id', 'badge', 'name', 'giftName', 'desc']) &&
+             c.id == 'consolation' &&
+             isValidString(c.badge, 0, 20) &&
+             isValidString(c.name, 1, 60) &&
+             isValidString(c.giftName, 1, 100) &&
+             isValidString(c.desc, 0, 200);
+    }
+
+    // 驗證分院主文件完整結構（前兩款遊戲共用：clinics 與 star_clinics）
+    function isValidClinic(data, clinicId) {
+      return clinicId.matches('^[a-z0-9-]+$') &&
+             clinicId.size() >= 1 && clinicId.size() <= 64 &&
+             data.keys().hasAll([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'isPaused', 'testMode', 'deviceMode',
+               'staffPin', 'lastPrizeId', 'totalDraws', 'prizes',
+               'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'eventStartAt', 'eventEndAt',
+               'isPaused', 'testMode', 'deviceMode',
+               'staffPin', 'adminPassword', 'lastPrizeId', 'totalDraws', 'prizes',
+               'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.clinicId == clinicId &&
+             isValidString(data.clinicName, 1, 60) &&
+             isValidString(data.eventTitle, 1, 60) &&
+             isValidString(data.eventSubtitle, 0, 120) &&
+             isValidString(data.eventPeriodText, 0, 60) &&
+             isValidOptionalDateTimeField(data, 'eventStartAt') &&
+             isValidOptionalDateTimeField(data, 'eventEndAt') &&
+             data.isPaused is bool &&
+             data.testMode is bool &&
+             data.deviceMode in ['mobile', 'tablet'] &&
+             data.staffPin is string && data.staffPin.matches('^\\d{4,8}$') &&
+             (!('adminPassword' in data) || isValidString(data.adminPassword, 4, 20)) &&
+             data.lastPrizeId in ['', 'p1', 'p2', 'p3', 'p4'] &&
+             data.totalDraws is int && data.totalDraws >= 0 && data.totalDraws <= 1000000 &&
+             data.prizes is map &&
+             data.prizes.keys().hasAll(['p1', 'p2', 'p3', 'p4']) &&
+             data.prizes.keys().hasOnly(['p1', 'p2', 'p3', 'p4']) &&
+             isValidPrize(data.prizes.p1, 'p1') &&
+             isValidPrize(data.prizes.p2, 'p2') &&
+             isValidPrize(data.prizes.p3, 'p3') &&
+             isValidPrize(data.prizes.p4, 'p4') &&
+             isValidConsolation(data.consolation) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // 驗證單一獎項在玩家抽獎時：須為啟用狀態、只允許 remaining 減 1（嚴禁負庫存）且 dailyDrawn 更新單一日期
+    function isValidSinglePrizeDecrement(oldPrize, newPrize) {
+      let prizeDiff = newPrize.diff(oldPrize);
+      let dailyDiff = newPrize.dailyDrawn.diff(oldPrize.dailyDrawn);
+      return (!('enabled' in oldPrize) || oldPrize.enabled == true) &&
+             prizeDiff.affectedKeys().hasOnly(['remaining', 'dailyDrawn']) &&
+             oldPrize.remaining is int &&
+             newPrize.remaining is int &&
+             newPrize.remaining == oldPrize.remaining - 1 &&
+             newPrize.remaining >= 0 &&
+             dailyDiff.affectedKeys().size() == 1 &&
+             dailyDiff.removedKeys().size() == 0;
+    }
+
+    // 驗證未登入玩家抽獎對分院文件的原子更新（前兩款遊戲共用）：
+    // 1. 活動未暫停（isPaused == false）
+    // 2. totalDraws 必須剛好 +1、updatedAt 必須為伺服器時間
+    // 3. 禁止竄改任何分院設定（名稱、活動起訖時間、暗碼、模式、權重、總數、日期區間、每日上限等）
+    // 4. 若抽中實體獎項，僅允許單一獎項（p1~p4）庫存 -1 且同步更新 lastPrizeId
+    function isValidPlayerClinicUpdate() {
+      let changedTopKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let prizesUnchanged = request.resource.data.prizes == resource.data.prizes;
+      let pid = request.resource.data.lastPrizeId;
+      let changedPrizeKeys = request.resource.data.prizes.diff(resource.data.prizes).affectedKeys();
+
+      return resource.data.isPaused == false &&
+             changedTopKeys.hasOnly(['totalDraws', 'updatedAt', 'lastPrizeId', 'prizes']) &&
+             request.resource.data.totalDraws == resource.data.totalDraws + 1 &&
+             request.resource.data.updatedAt == request.time &&
+             (
+               // 情況 A：抽中暖心祝福禮（不扣任何獎項庫存、不改 lastPrizeId）
+               (prizesUnchanged && request.resource.data.lastPrizeId == resource.data.lastPrizeId) ||
+               // 情況 B：抽中 p1~p4 之一（僅該單一獎項庫存 -1，其餘三個獎項完全不變）
+               (
+                 !prizesUnchanged &&
+                 pid in ['p1', 'p2', 'p3', 'p4'] &&
+                 changedPrizeKeys.hasOnly([pid]) &&
+                 changedPrizeKeys.size() == 1 &&
+                 isValidSinglePrizeDecrement(resource.data.prizes[pid], request.resource.data.prizes[pid])
+               )
+             );
+    }
+
+    // 驗證遊戲一、二、四領獎憑證的共通欄位型別與邏輯
+    function isValidCommonClaimFields(data, clinicId, claimId) {
+      return data.claimId == claimId &&
+             data.clinicId == clinicId &&
+             isValidString(data.clinicName, 1, 60) &&
+             data.prizeId in ['p1', 'p2', 'p3', 'p4', 'consolation'] &&
+             isValidString(data.prizeBadge, 0, 20) &&
+             isValidString(data.prizeName, 1, 60) &&
+             isValidString(data.giftName, 1, 100) &&
+             isValidString(data.prizeDesc, 0, 200) &&
+             data.isConsolation is bool &&
+             data.isConsolation == (data.prizeId == 'consolation') &&
+             data.status in ['unclaimed', 'redeemed'] &&
+             isValidDate(data.drawnDate) &&
+             data.drawnAt is timestamp &&
+             (
+               (data.status == 'unclaimed' && data.redeemedAt == null) ||
+               (data.status == 'redeemed' && data.redeemedAt is timestamp)
+             ) &&
+             isValidString(data.redeemedNote, 0, 50);
+    }
+
+    // 驗證第一款《聖誕好運派對》領獎憑證（XMAS-XXXXXX + boxIndex）
+    function isValidPartyClaim(data, clinicId, claimId) {
+      return claimId.matches('^XMAS-[A-Z0-9]{6}$') &&
+             data.keys().hasAll([
+               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.keys().hasOnly([
+               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.boxIndex is int && data.boxIndex >= 0 && data.boxIndex <= 3 &&
+             isValidCommonClaimFields(data, clinicId, claimId);
+    }
+
+    // 驗證第二款《聖誕星星躲貓貓》領獎憑證（STAR-XXXXXX + starsFound）
+    function isValidStarClaim(data, clinicId, claimId) {
+      return claimId.matches('^STAR-[A-Z0-9]{6}$') &&
+             data.keys().hasAll([
+               'claimId', 'clinicId', 'clinicName', 'starsFound', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.keys().hasOnly([
+               'claimId', 'clinicId', 'clinicName', 'starsFound', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.starsFound is int && data.starsFound >= 1 && data.starsFound <= 10 &&
+             isValidCommonClaimFields(data, clinicId, claimId);
+    }
+
+    // 驗證未登入玩家建立領獎憑證時，與所屬分院文件的原子交易一致性（get + getAfter，防止偽造中獎券）
+    function isValidPlayerClaimAtomicWithClinic(clinicPath) {
+      let beforeClinic = get(clinicPath).data;
+      let afterClinic = getAfter(clinicPath).data;
+      let pid = request.resource.data.prizeId;
+
+      return beforeClinic.isPaused == false &&
+             afterClinic.totalDraws == beforeClinic.totalDraws + 1 &&
+             (
+               (pid == 'consolation' && afterClinic.prizes == beforeClinic.prizes) ||
+               (
+                 pid in ['p1', 'p2', 'p3', 'p4'] &&
+                 (!('enabled' in beforeClinic.prizes[pid]) || beforeClinic.prizes[pid].enabled == true) &&
+                 afterClinic.prizes[pid].remaining == beforeClinic.prizes[pid].remaining - 1
+               )
+             );
+    }
+
+    // 驗證未登入玩家建立領獎憑證（前兩款遊戲共用，由呼叫端傳入對應的 clinicPath）：
+    // 1. 所屬分院必須存在且未暫停（防止孤兒寫入）
+    // 2. 初始狀態必須為未領取（unclaimed）、drawnAt 為伺服器時間
+    // 3. 必須與分院 totalDraws +1（及實體獎項庫存 -1）在同一筆原子交易內完成
+    function isValidPlayerClaimCreate(clinicPath) {
+      return request.resource.data.status == 'unclaimed' &&
+             request.resource.data.redeemedAt == null &&
+             request.resource.data.redeemedNote == '' &&
+             request.resource.data.drawnAt == request.time &&
+             exists(clinicPath) &&
+             isValidPlayerClaimAtomicWithClinic(clinicPath);
+    }
+
+    // 驗證現場核銷更新：僅允許由 unclaimed 單向改為 redeemed，且不得修改其他任何欄位
+    function isValidPlayerClaimRedeem() {
+      return resource.data.status == 'unclaimed' &&
+             request.resource.data.status == 'redeemed' &&
+             request.resource.data.redeemedAt == request.time &&
+             request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'redeemedAt', 'redeemedNote']);
+    }
+
+    // ---------------------------------------------------------------
+    // 【遊戲三】馨蕙馨牙醫｜尋找聖誕星星 專屬驗證函式（xhx_star_clinics）
+    // ---------------------------------------------------------------
+
+    // 驗證單一限量禮品（gift）物件的欄位、型別與數值範圍
+    function isValidXhxGift(gift) {
+      return gift is map &&
+             gift.keys().hasAll([
+               'id', 'name', 'desc', 'total', 'remaining', 'dailyLimit', 'dailyDrawn'
+             ]) &&
+             gift.keys().hasOnly([
+               'id', 'name', 'desc', 'total', 'remaining', 'dailyLimit', 'dailyDrawn'
+             ]) &&
+             gift.id == 'gift' &&
+             isValidString(gift.name, 1, 100) &&
+             isValidString(gift.desc, 0, 300) &&
+             gift.total is int && gift.total >= 0 && gift.total <= 100000 &&
+             gift.remaining is int && gift.remaining >= 0 && gift.remaining <= 100000 &&
+             gift.dailyLimit is int && gift.dailyLimit >= 0 && gift.dailyLimit <= 100000 &&
+             gift.dailyDrawn is map && gift.dailyDrawn.size() <= 60;
+    }
+
+    // 驗證遊戲三暖心祝福禮（consolation）物件
+    function isValidXhxConsolation(c) {
+      return c is map &&
+             c.keys().hasAll(['id', 'name', 'desc']) &&
+             c.keys().hasOnly(['id', 'name', 'desc']) &&
+             c.id == 'consolation' &&
+             isValidString(c.name, 1, 60) &&
+             isValidString(c.desc, 0, 300);
+    }
+
+    // 驗證第三款《馨蕙馨牙醫｜尋找聖誕星星》診所主文件完整結構
+    function isValidXhxClinic(data, clinicId) {
+      return clinicId.matches('^[a-z0-9-]+$') &&
+             clinicId.size() >= 1 && clinicId.size() <= 64 &&
+             data.keys().hasAll([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'fanPageUrl', 'isPaused', 'testMode',
+               'totalDraws', 'gift', 'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'eventStartAt', 'eventEndAt', 'fanPageUrl',
+               'isPaused', 'testMode', 'adminPassword', 'totalDraws',
+               'gift', 'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.clinicId == clinicId &&
+             isValidString(data.clinicName, 1, 60) &&
+             isValidString(data.eventTitle, 1, 60) &&
+             isValidString(data.eventSubtitle, 0, 120) &&
+             isValidString(data.eventPeriodText, 0, 60) &&
+             isValidOptionalDateTimeField(data, 'eventStartAt') &&
+             isValidOptionalDateTimeField(data, 'eventEndAt') &&
+             isValidUrl(data.fanPageUrl, 500) &&
+             data.isPaused is bool &&
+             data.testMode is bool &&
+             (!('adminPassword' in data) || isValidString(data.adminPassword, 4, 20)) &&
+             data.totalDraws is int && data.totalDraws >= 0 && data.totalDraws <= 1000000 &&
+             isValidXhxGift(data.gift) &&
+             isValidXhxConsolation(data.consolation) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // 驗證遊戲三單一禮品在玩家抽獎時：只允許 remaining 減 1（嚴禁負庫存）且 dailyDrawn 更新單一日期
+    function isValidXhxGiftDecrement(oldGift, newGift) {
+      let giftDiff = newGift.diff(oldGift);
+      let dailyDiff = newGift.dailyDrawn.diff(oldGift.dailyDrawn);
+      return giftDiff.affectedKeys().hasOnly(['remaining', 'dailyDrawn']) &&
+             oldGift.remaining is int &&
+             newGift.remaining is int &&
+             newGift.remaining == oldGift.remaining - 1 &&
+             newGift.remaining >= 0 &&
+             dailyDiff.affectedKeys().size() == 1 &&
+             dailyDiff.removedKeys().size() == 0;
+    }
+
+    // 驗證未登入玩家抽獎對遊戲三診所文件的原子更新：
+    // 1. 活動未暫停（isPaused == false）
+    // 2. 僅允許變動 ['totalDraws', 'updatedAt', 'gift']（或未扣庫存時 ['totalDraws', 'updatedAt']）
+    // 3. totalDraws 必須剛好 +1、updatedAt 必須為伺服器時間
+    // 4. 若 gift 有變動，僅允許 remaining 減 1（不得負庫存）與 dailyDrawn 更新單一日期鍵
+    function isValidXhxPlayerClinicUpdate() {
+      let changedTopKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let giftUnchanged = request.resource.data.gift == resource.data.gift;
+
+      return resource.data.isPaused == false &&
+             changedTopKeys.hasOnly(['totalDraws', 'updatedAt', 'gift']) &&
+             request.resource.data.totalDraws == resource.data.totalDraws + 1 &&
+             request.resource.data.updatedAt == request.time &&
+             (
+               // 情況 A：抽中暖心祝福（gift 物件完全不變）
+               giftUnchanged ||
+               // 情況 B：抽中單一實體禮品（僅 remaining - 1 且 dailyDrawn 更新單一日期）
+               isValidXhxGiftDecrement(resource.data.gift, request.resource.data.gift)
+             );
+    }
+
+    // 驗證第三款《馨蕙馨牙醫｜尋找聖誕星星》參與憑證（XHX-XXXXXX，無核銷欄位）
+    function isValidXhxClaim(data, clinicId, claimId) {
+      return claimId.matches('^XHX-[A-Z0-9]{6}$') &&
+             data.keys().hasAll([
+               'claimId', 'clinicId', 'clinicName', 'starsFound', 'prizeId',
+               'giftName', 'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
+             ]) &&
+             data.keys().hasOnly([
+               'claimId', 'clinicId', 'clinicName', 'starsFound', 'prizeId',
+               'giftName', 'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
+             ]) &&
+             data.claimId == claimId &&
+             data.clinicId == clinicId &&
+             isValidString(data.clinicName, 1, 60) &&
+             data.starsFound is int && data.starsFound >= 1 && data.starsFound <= 10 &&
+             data.prizeId in ['gift', 'consolation'] &&
+             isValidString(data.giftName, 1, 100) &&
+             isValidString(data.prizeDesc, 0, 300) &&
+             data.isConsolation is bool &&
+             data.isConsolation == (data.prizeId == 'consolation') &&
+             isValidDate(data.drawnDate) &&
+             data.drawnAt is timestamp;
+    }
+
+    // 驗證遊戲三未登入玩家建立參與憑證時，與所屬診所文件的原子交易一致性（get + getAfter，防止偽造中獎）
+    function isValidXhxPlayerClaimAtomicWithClinic(clinicPath) {
+      let beforeClinic = get(clinicPath).data;
+      let afterClinic = getAfter(clinicPath).data;
+      let pid = request.resource.data.prizeId;
+
+      return beforeClinic.isPaused == false &&
+             afterClinic.totalDraws == beforeClinic.totalDraws + 1 &&
+             (
+               (pid == 'consolation' && afterClinic.gift == beforeClinic.gift) ||
+               (
+                 pid == 'gift' &&
+                 afterClinic.gift.remaining == beforeClinic.gift.remaining - 1
+               )
+             );
+    }
+
+    // 驗證遊戲三未登入玩家建立參與憑證：
+    // 1. drawnAt 必須為伺服器時間
+    // 2. 所屬診所文件必須存在且未暫停（防止孤兒寫入）
+    // 3. 必須與診所 totalDraws +1（及實體禮品 gift.remaining -1）在同一筆原子交易內完成
+    function isValidXhxPlayerClaimCreate(clinicPath) {
+      return request.resource.data.drawnAt == request.time &&
+             exists(clinicPath) &&
+             isValidXhxPlayerClaimAtomicWithClinic(clinicPath);
+    }
+
+    // ---------------------------------------------------------------
+    // 【遊戲四】諾貝爾牙醫診所・聖誕星星躲貓貓 專屬驗證函式（nobel_star_clinics，2 項獎品：p3、p4）
+    // ---------------------------------------------------------------
+
+    // 驗證諾貝爾診所主文件完整結構（prizes 僅允許 p3、p4；lastPrizeId 僅允許 ''、'p3'、'p4'）
+    function isValidNobelClinic(data, clinicId) {
+      return clinicId.matches('^[a-z0-9-]+$') &&
+             clinicId.size() >= 1 && clinicId.size() <= 64 &&
+             data.keys().hasAll([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'isPaused', 'testMode', 'deviceMode',
+               'staffPin', 'lastPrizeId', 'totalDraws', 'prizes',
+               'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'eventStartAt', 'eventEndAt',
+               'isPaused', 'testMode', 'deviceMode',
+               'staffPin', 'adminPassword', 'lastPrizeId', 'totalDraws', 'prizes',
+               'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.clinicId == clinicId &&
+             isValidString(data.clinicName, 1, 60) &&
+             isValidString(data.eventTitle, 1, 60) &&
+             isValidString(data.eventSubtitle, 0, 120) &&
+             isValidString(data.eventPeriodText, 0, 60) &&
+             isValidOptionalDateTimeField(data, 'eventStartAt') &&
+             isValidOptionalDateTimeField(data, 'eventEndAt') &&
+             data.isPaused is bool &&
+             data.testMode is bool &&
+             data.deviceMode in ['mobile', 'tablet'] &&
+             data.staffPin is string && data.staffPin.matches('^\\d{4,8}$') &&
+             (!('adminPassword' in data) || isValidString(data.adminPassword, 4, 20)) &&
+             data.lastPrizeId in ['', 'p3', 'p4'] &&
+             data.totalDraws is int && data.totalDraws >= 0 && data.totalDraws <= 1000000 &&
+             data.prizes is map &&
+             data.prizes.keys().hasAll(['p3', 'p4']) &&
+             data.prizes.keys().hasOnly(['p3', 'p4']) &&
+             isValidPrize(data.prizes.p3, 'p3') &&
+             isValidPrize(data.prizes.p4, 'p4') &&
+             isValidConsolation(data.consolation) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // 驗證諾貝爾版未登入玩家抽獎對診所文件的原子更新（僅允許 p3 或 p4 單一獎項扣庫存）
+    function isValidNobelPlayerClinicUpdate() {
+      let changedTopKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let prizesUnchanged = request.resource.data.prizes == resource.data.prizes;
+      let pid = request.resource.data.lastPrizeId;
+      let changedPrizeKeys = request.resource.data.prizes.diff(resource.data.prizes).affectedKeys();
+
+      return resource.data.isPaused == false &&
+             changedTopKeys.hasOnly(['totalDraws', 'updatedAt', 'lastPrizeId', 'prizes']) &&
+             request.resource.data.totalDraws == resource.data.totalDraws + 1 &&
+             request.resource.data.updatedAt == request.time &&
+             (
+               // 情況 A：抽中暖心祝福禮（不扣任何獎項庫存、不改 lastPrizeId）
+               (prizesUnchanged && request.resource.data.lastPrizeId == resource.data.lastPrizeId) ||
+               // 情況 B：抽中 p3 或 p4 之一（僅該單一獎項庫存 -1，另一獎項完全不變）
+               (
+                 !prizesUnchanged &&
+                 pid in ['p3', 'p4'] &&
+                 changedPrizeKeys.hasOnly([pid]) &&
+                 changedPrizeKeys.size() == 1 &&
+                 isValidSinglePrizeDecrement(resource.data.prizes[pid], request.resource.data.prizes[pid])
+               )
+             );
+    }
+
+    // 驗證諾貝爾版領獎憑證（STAR-XXXXXX + starsFound + prizeId 限 p3 / p4 / consolation）
+    function isValidNobelStarClaim(data, clinicId, claimId) {
+      return isValidStarClaim(data, clinicId, claimId) &&
+             data.prizeId in ['p3', 'p4', 'consolation'];
+    }
+
+    // 驗證諾貝爾版未登入玩家建立領獎憑證時，與診所文件的原子交易一致性（防止偽造中獎券）
+    function isValidNobelPlayerClaimAtomicWithClinic(clinicPath) {
+      let beforeClinic = get(clinicPath).data;
+      let afterClinic = getAfter(clinicPath).data;
+      let pid = request.resource.data.prizeId;
+
+      return beforeClinic.isPaused == false &&
+             afterClinic.totalDraws == beforeClinic.totalDraws + 1 &&
+             (
+               (pid == 'consolation' && afterClinic.prizes == beforeClinic.prizes) ||
+               (
+                 pid in ['p3', 'p4'] &&
+                 (!('enabled' in beforeClinic.prizes[pid]) || beforeClinic.prizes[pid].enabled == true) &&
+                 afterClinic.prizes[pid].remaining == beforeClinic.prizes[pid].remaining - 1
+               )
+             );
+    }
+
+    // 驗證諾貝爾版未登入玩家建立領獎憑證
+    function isValidNobelPlayerClaimCreate(clinicPath) {
+      return request.resource.data.status == 'unclaimed' &&
+             request.resource.data.redeemedAt == null &&
+             request.resource.data.redeemedNote == '' &&
+             request.resource.data.drawnAt == request.time &&
+             exists(clinicPath) &&
+             isValidNobelPlayerClaimAtomicWithClinic(clinicPath);
+    }
+
+    // ===============================================================
+    // Collection Rules / 集合權限規則
+    // ===============================================================
+
+    // ---------------------------------------------------------------
+    // 【遊戲一】聖誕好運派對：clinics/{clinicId}
+    // ---------------------------------------------------------------
+    match /clinics/{clinicId} {
+      // 單筆讀取：開放玩家掃描 QR Code 載入該分院活動頁
+      allow get: if true;
+
+      // 清單查詢：僅限後台管理員（防止外部爬取所有分院清單與核銷暗碼）
+      allow list: if isAdmin();
+
+      // 新增分院：僅限後台管理員，且必須符合完整資料結構
+      allow create: if isAdmin() &&
+                       isValidClinic(request.resource.data, clinicId);
+
+      // 更新分院：
+      // - 管理員可調整庫存、權重、暫停開關、暗碼等（不得修改 clinicId 與 createdAt）
+      // - 未登入玩家僅能在抽獎交易中，依嚴格規則遞增 totalDraws 與單一獎項扣庫存
+      allow update: if isValidClinic(request.resource.data, clinicId) &&
+                       areImmutableFieldsUnchanged(['clinicId', 'createdAt']) &&
+                       (isAdmin() || isValidPlayerClinicUpdate());
+
+      // 刪除分院：僅限後台管理員
+      allow delete: if isAdmin();
+
+      // 遊戲一領獎核銷憑證：clinics/{clinicId}/claims/{claimId}（XMAS-XXXXXX）
+      match /claims/{claimId} {
+        // 單筆讀取：開放玩家憑自己的領獎編號查看憑證與即時核銷狀態
+        allow get: if true;
+
+        // 清單查詢：僅限後台管理員（防止外部爬取所有中獎紀錄）
+        allow list: if isAdmin();
+
+        // 建立憑證：管理員或未登入玩家在合法原子抽獎交易中建立
+        allow create: if isValidPartyClaim(request.resource.data, clinicId, claimId) &&
+                         (
+                           isAdmin() ||
+                           isValidPlayerClaimCreate(/databases/$(database)/documents/clinics/$(clinicId))
+                         );
+
+        // 更新憑證（核銷）：
+        // - 禁止修改任何抽獎原始欄位（編號、禮盒、獎項、時間等）
+        // - 玩家端僅允許由 unclaimed 單向轉為 redeemed
+        allow update: if isValidPartyClaim(request.resource.data, clinicId, claimId) &&
+                         areImmutableFieldsUnchanged([
+                           'claimId', 'clinicId', 'clinicName', 'boxIndex',
+                           'prizeId', 'prizeBadge', 'prizeName', 'giftName',
+                           'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
+                         ]) &&
+                         (isAdmin() || isValidPlayerClaimRedeem());
+
+        // 刪除憑證：僅限後台管理員
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // 【遊戲二】聖誕星星躲貓貓：star_clinics/{clinicId}
+    // ---------------------------------------------------------------
+    match /star_clinics/{clinicId} {
+      // 單筆讀取：開放玩家掃描 QR Code 載入該分院活動頁
+      allow get: if true;
+
+      // 清單查詢：僅限後台管理員（防止外部爬取所有分院清單與核銷暗碼）
+      allow list: if isAdmin();
+
+      // 新增分院：僅限後台管理員，且必須符合完整資料結構
+      allow create: if isAdmin() &&
+                       isValidClinic(request.resource.data, clinicId);
+
+      // 更新分院：
+      // - 管理員可調整庫存、權重、暫停開關、暗碼等（不得修改 clinicId 與 createdAt）
+      // - 未登入玩家僅能在抽獎交易中，依嚴格規則遞增 totalDraws 與單一獎項扣庫存
+      allow update: if isValidClinic(request.resource.data, clinicId) &&
+                       areImmutableFieldsUnchanged(['clinicId', 'createdAt']) &&
+                       (isAdmin() || isValidPlayerClinicUpdate());
+
+      // 刪除分院：僅限後台管理員
+      allow delete: if isAdmin();
+
+      // 遊戲二領獎核銷憑證：star_clinics/{clinicId}/claims/{claimId}（STAR-XXXXXX）
+      match /claims/{claimId} {
+        // 單筆讀取：開放玩家憑自己的領獎編號查看憑證與即時核銷狀態
+        allow get: if true;
+
+        // 清單查詢：僅限後台管理員（防止外部爬取所有中獎紀錄）
+        allow list: if isAdmin();
+
+        // 建立憑證：管理員或未登入玩家在合法原子抽獎交易中建立
+        allow create: if isValidStarClaim(request.resource.data, clinicId, claimId) &&
+                         (
+                           isAdmin() ||
+                           isValidPlayerClaimCreate(/databases/$(database)/documents/star_clinics/$(clinicId))
+                         );
+
+        // 更新憑證（核銷）：
+        // - 禁止修改任何抽獎原始欄位（編號、找到星星數、獎項、時間等）
+        // - 玩家端僅允許由 unclaimed 單向轉為 redeemed
+        allow update: if isValidStarClaim(request.resource.data, clinicId, claimId) &&
+                         areImmutableFieldsUnchanged([
+                           'claimId', 'clinicId', 'clinicName', 'starsFound',
+                           'prizeId', 'prizeBadge', 'prizeName', 'giftName',
+                           'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
+                         ]) &&
+                         (isAdmin() || isValidPlayerClaimRedeem());
+
+        // 刪除憑證：僅限後台管理員
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // 【遊戲三】馨蕙馨牙醫｜尋找聖誕星星：xhx_star_clinics/{clinicId}
+    // ---------------------------------------------------------------
+    match /xhx_star_clinics/{clinicId} {
+      // 單筆讀取：開放玩家掃描 QR Code 載入該診所活動頁
+      allow get: if true;
+
+      // 清單查詢：僅限後台管理員（防止外部爬取所有診所清單與後台密碼）
+      allow list: if isAdmin();
+
+      // 新增診所：僅限後台管理員，且必須符合完整資料結構
+      allow create: if isAdmin() &&
+                       isValidXhxClinic(request.resource.data, clinicId);
+
+      // 更新診所：
+      // - 管理員可調整禮品庫存、粉絲團網址、活動起訖時間、暫停開關、後台密碼等（不得修改 clinicId 與 createdAt）
+      // - 未登入玩家僅能在抽獎交易中，依嚴格規則遞增 totalDraws 與單一禮品扣庫存
+      allow update: if isValidXhxClinic(request.resource.data, clinicId) &&
+                       areImmutableFieldsUnchanged(['clinicId', 'createdAt']) &&
+                       (isAdmin() || isValidXhxPlayerClinicUpdate());
+
+      // 刪除診所：僅限後台管理員
+      allow delete: if isAdmin();
+
+      // 遊戲三參與憑證：xhx_star_clinics/{clinicId}/claims/{claimId}（XHX-XXXXXX）
+      match /claims/{claimId} {
+        // 單筆讀取：開放玩家憑自己的參與編號查看開獎結果
+        allow get: if true;
+
+        // 清單查詢：僅限後台管理員（防止外部爬取所有參與紀錄）
+        allow list: if isAdmin();
+
+        // 建立憑證：管理員或未登入玩家在合法原子抽獎交易中建立
+        allow create: if isValidXhxClaim(request.resource.data, clinicId, claimId) &&
+                         (
+                           isAdmin() ||
+                           isValidXhxPlayerClaimCreate(/databases/$(database)/documents/xhx_star_clinics/$(clinicId))
+                         );
+
+        // 更新憑證：本款遊戲無現場核銷，玩家建立後不可修改；僅限後台管理員更新且不可竄改核心欄位
+        allow update: if isAdmin() &&
+                         isValidXhxClaim(request.resource.data, clinicId, claimId) &&
+                         areImmutableFieldsUnchanged([
+                           'claimId', 'clinicId', 'drawnDate', 'drawnAt'
+                         ]);
+
+        // 刪除憑證：僅限後台管理員（用於重置測試紀錄）
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // 【遊戲四】諾貝爾牙醫診所・聖誕星星躲貓貓：nobel_star_clinics/{clinicId}
+    // ---------------------------------------------------------------
+    match /nobel_star_clinics/{clinicId} {
+      // 單筆讀取：開放玩家掃描 QR Code 載入診所活動頁
+      allow get: if true;
+
+      // 清單查詢：僅限後台管理員（防止外部爬取診所清單與核銷暗碼）
+      allow list: if isAdmin();
+
+      // 新增診所：僅限後台管理員，且必須符合 2 獎項完整資料結構（p3、p4）
+      allow create: if isAdmin() &&
+                       isValidNobelClinic(request.resource.data, clinicId);
+
+      // 更新診所：
+      // - 管理員可調整庫存、權重、暫停開關、暗碼等（不得修改 clinicId 與 createdAt）
+      // - 未登入玩家僅能在抽獎交易中，依嚴格規則遞增 totalDraws 與單一獎項（p3/p4）扣庫存
+      allow update: if isValidNobelClinic(request.resource.data, clinicId) &&
+                       areImmutableFieldsUnchanged(['clinicId', 'createdAt']) &&
+                       (isAdmin() || isValidNobelPlayerClinicUpdate());
+
+      // 刪除診所：僅限後台管理員
+      allow delete: if isAdmin();
+
+      // 遊戲四領獎核銷憑證：nobel_star_clinics/{clinicId}/claims/{claimId}（STAR-XXXXXX）
+      match /claims/{claimId} {
+        // 單筆讀取：開放玩家憑自己的領獎編號查看憑證與即時核銷狀態
+        allow get: if true;
+
+        // 清單查詢：僅限後台管理員（防止外部爬取所有中獎紀錄）
+        allow list: if isAdmin();
+
+        // 建立憑證：管理員或未登入玩家在合法原子抽獎交易中建立
+        allow create: if isValidNobelStarClaim(request.resource.data, clinicId, claimId) &&
+                         (
+                           isAdmin() ||
+                           isValidNobelPlayerClaimCreate(/databases/$(database)/documents/nobel_star_clinics/$(clinicId))
+                         );
+
+        // 更新憑證（核銷）：
+        // - 禁止修改任何抽獎原始欄位（編號、找到星星數、獎項、時間等）
+        // - 玩家端僅允許由 unclaimed 單向轉為 redeemed
+        allow update: if isValidNobelStarClaim(request.resource.data, clinicId, claimId) &&
+                         areImmutableFieldsUnchanged([
+                           'claimId', 'clinicId', 'clinicName', 'starsFound',
+                           'prizeId', 'prizeBadge', 'prizeName', 'giftName',
+                           'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
+                         ]) &&
+                         (isAdmin() || isValidPlayerClaimRedeem());
+
+        // 刪除憑證：僅限後台管理員
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 預設拒絕所有未明確定義的路徑（Default Deny）
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,538 @@
+body.admin-page {
+  background: #f6f3ee;
+  color: var(--ink);
+}
+
+.admin-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.admin-topbar {
+  background: linear-gradient(135deg, var(--evergreen), #16402f);
+  color: #fff;
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.admin-topbar h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.admin-topbar p {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.88;
+}
+
+.card {
+  background: #fff;
+  border-radius: var(--radius-lg);
+  padding: 1.15rem 1.2rem;
+  box-shadow: 0 6px 20px rgba(45, 25, 18, 0.06);
+  border: 1px solid #ece3d8;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.card-header h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--evergreen);
+}
+
+.login-card {
+  max-width: 440px;
+  margin: 2.5rem auto;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+
+.form-group label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1.5px solid #ddd2c6;
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.form-control:focus {
+  outline: none;
+  border-color: var(--evergreen);
+}
+
+.clinic-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.clinic-select {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.locked-clinic-pill {
+  flex: 1 1 220px;
+  padding: 0.62rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: #f4efe6;
+  border: 1.5px solid #dfd2c2;
+  font-weight: 800;
+  color: var(--evergreen);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.75rem;
+}
+
+.kpi-box {
+  background: #fffaf3;
+  border: 1px solid #efe3d2;
+  border-radius: var(--radius-md);
+  padding: 0.9rem;
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.kpi-value {
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: var(--crimson-dark);
+  margin-top: 0.2rem;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.control-tile {
+  background: #faf7f2;
+  border: 1px solid #ebe1d6;
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.prize-admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.85rem;
+}
+
+.prize-admin-card {
+  border: 1.5px solid #ebe0d2;
+  border-radius: var(--radius-md);
+  padding: 0.95rem;
+  background: #fffdf9;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.prize-admin-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--crimson-dark);
+}
+
+.prize-admin-meta {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.stock-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.stock-input {
+  width: 78px;
+  padding: 0.4rem 0.5rem;
+  border: 1.5px solid #d8cbbe;
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* Responsive Data Table (modern-web-guidance: sticky headers + @container stacked layout) */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(520px, 70vh);
+  container-type: inline-size;
+  border: 1px solid #e7ddd2;
+  border-radius: var(--radius-md);
+}
+
+.claims-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.88rem;
+  --label-1: "領獎編號";
+  --label-2: "獎項";
+  --label-3: "狀態";
+  --label-4: "抽獎時間";
+  --label-5: "核銷時間";
+  --label-6: "操作";
+}
+
+.claims-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: #f4ece1;
+}
+
+.claims-table th,
+.claims-table td {
+  padding: 0.7rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid #efe7dd;
+  white-space: nowrap;
+}
+
+.claims-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800;
+  color: var(--crimson-dark);
+  z-index: 1;
+}
+
+@container (width < 640px) {
+  .claims-table,
+  .claims-table thead,
+  .claims-table tbody,
+  .claims-table tr,
+  .claims-table th,
+  .claims-table td {
+    display: block;
+  }
+
+  .claims-table thead {
+    display: none;
+  }
+
+  .claims-table tr {
+    margin-block-end: 0.85rem;
+    border: 1px solid #e5d8c8;
+    border-radius: 12px;
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .claims-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #f8efe4;
+    border-bottom: 1px solid #e5d8c8;
+  }
+
+  .claims-table td {
+    white-space: normal;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .claims-table td:nth-child(2)::before { content: var(--label-2) "："; font-weight: 700; color: var(--ink-muted); }
+  .claims-table td:nth-child(3)::before { content: var(--label-3) "："; font-weight: 700; color: var(--ink-muted); }
+  .claims-table td:nth-child(4)::before { content: var(--label-4) "："; font-weight: 700; color: var(--ink-muted); }
+  .claims-table td:nth-child(5)::before { content: var(--label-5) "："; font-weight: 700; color: var(--ink-muted); }
+  .claims-table td:nth-child(6)::before { content: var(--label-6) "："; font-weight: 700; color: var(--ink-muted); }
+}
+
+.qr-preview-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: #fffaf3;
+  border-radius: var(--radius-md);
+  border: 1px dashed #d49b38;
+  text-align: center;
+}
+
+.url-copy-row {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.url-copy-row input {
+  flex: 1 1 200px;
+}
+
+.divider-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  margin: 1rem 0;
+}
+
+.divider-or::before,
+.divider-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e5d9cc;
+}
+
+.toast {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1f2937;
+  color: #fff;
+  padding: 0.7rem 1.2rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+  z-index: 999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.toast.show {
+  opacity: 1;
+}
+
+/* 客製化獎項卡片與啟用開關 */
+.prize-admin-card.is-disabled {
+  opacity: 0.62;
+  background: #f5f3f0;
+  border-style: dashed;
+  border-color: #d6cbc0;
+}
+
+.prize-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.prize-enable-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--evergreen);
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+
+.prize-enable-label input[type="checkbox"] {
+  accent-color: var(--evergreen);
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.prize-enable-label input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--crimson);
+  outline-offset: 2px;
+}
+
+.prize-edit-details {
+  border-top: 1px dashed #e6dacb;
+  padding-top: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.prize-edit-details summary {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--evergreen);
+  cursor: pointer;
+  padding: 0.25rem 0;
+  user-select: none;
+}
+
+.prize-edit-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.prize-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.prize-field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.prize-field input {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 1.5px solid #d8cbbe;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  background: #fff;
+}
+
+.prize-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+/* 新增分院：獎項方案選擇區 */
+.prize-preset-group {
+  border: 1.5px solid #e6dacb;
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.85rem;
+  margin: 0 0 0.9rem;
+  background: #fffdf9;
+}
+
+.prize-preset-group legend {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--evergreen);
+  padding: 0 0.35rem;
+}
+
+.preset-radio-row {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.7rem;
+}
+
+.preset-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.4rem 0.7rem;
+  border: 1.5px solid #dfd3c5;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.preset-option input[type="radio"] {
+  accent-color: var(--evergreen);
+  margin: 0;
+}
+
+.new-prize-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.new-prize-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 10px;
+  background: #faf6ef;
+  border: 1px solid #ede3d6;
+}
+
+.new-prize-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+  flex: 1;
+}
+
+.new-prize-check-label input[type="checkbox"] {
+  accent-color: var(--evergreen);
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+}
+
+.new-prize-check-label small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.new-prize-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
